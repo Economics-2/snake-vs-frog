@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>সাপ-ব্যাঙ আলটিমেট</title>
+    <style>
+        * { box-sizing: border-box; touch-action: none; -webkit-tap-highlight-color: transparent; }
+        body { 
+            display: flex; flex-direction: column; align-items: center; 
+            justify-content: center; height: 100vh; margin: 0; 
+            background: #1a1a2e; color: white; font-family: 'Arial', sans-serif;
+            overflow: hidden;
+        }
+        .stats { display: flex; gap: 30px; font-size: 20px; font-weight: bold; margin-bottom: 15px; color: #48dbfb; }
+        canvas { 
+            border: 10px solid #16213e; border-radius: 10px;
+            background-color: #0f3460; box-shadow: 0 0 30px rgba(0,0,0,0.5);
+            max-width: 95vw; max-height: 50vh;
+        }
+        .controls { 
+            display: grid; grid-template-columns: repeat(3, 70px); 
+            grid-template-rows: repeat(2, 70px); gap: 15px; margin-top: 25px; 
+        }
+        .btn { 
+            width: 70px; height: 70px; background: #e94560; 
+            border-radius: 15px; display: flex; justify-content: center; 
+            align-items: center; font-size: 30px; color: white;
+            box-shadow: 0 5px #c0392b; cursor: pointer;
+        }
+        .btn:active { transform: translateY(4px); box-shadow: 0 2px #c0392b; background: #ff4d6d; }
+        .up { grid-column: 2; }
+        .left { grid-column: 1; }
+        .down { grid-column: 2; }
+        .right { grid-column: 3; }
+    </style>
+</head>
+<body>
+
+    <div class="stats">
+        <div>🍎: <span id="score">0</span></div>
+        <div>🏆: <span id="highScore">0</span></div>
+    </div>
+
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <div class="controls">
+        <div class="btn up" onpointerdown="changeDir('UP')">▲</div>
+        <div class="btn left" onpointerdown="changeDir('LEFT')">◀</div>
+        <div class="btn down" onpointerdown="changeDir('DOWN')">▼</div>
+        <div class="btn right" onpointerdown="changeDir('RIGHT')">▶</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreDoc = document.getElementById("score");
+        const highDoc = document.getElementById("highScore");
+
+        const box = 20;
+        let score = 0;
+        let highScore = localStorage.getItem("snakeHighScore") || 0;
+        highDoc.innerHTML = highScore;
+
+        let snake = [{ x: 10 * box, y: 10 * box }];
+        let frog = { x: Math.floor(Math.random() * 19) * box, y: Math.floor(Math.random() * 19) * box };
+        let d = "";
+        let gameActive = true;
+
+        // সাউন্ড তৈরি করার ফাংশন (Beep Sound)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(freq, type, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        document.addEventListener("keydown", (e) => {
+            if(e.keyCode == 37 && d != "RIGHT") d = "LEFT";
+            else if(e.keyCode == 38 && d != "DOWN") d = "UP";
+            else if(e.keyCode == 39 && d != "LEFT") d = "RIGHT";
+            else if(e.keyCode == 40 && d != "UP") d = "DOWN";
+        });
+
+        function changeDir(dir) {
+            if(dir == "LEFT" && d != "RIGHT") d = "LEFT";
+            if(dir == "UP" && d != "DOWN") d = "UP";
+            if(dir == "RIGHT" && d != "LEFT") d = "RIGHT";
+            if(dir == "DOWN" && d != "UP") d = "DOWN";
+            if(navigator.vibrate) navigator.vibrate(20); // হালকা ভাইব্রেশন
+        }
+
+        function collision(head, array) {
+            for(let i = 0; i < array.length; i++) {
+                if(head.x == array[i].x && head.y == array[i].y) return true;
+            }
+            return false;
+        }
+
+        function draw() {
+            if(!gameActive) return;
+
+            ctx.fillStyle = "#0f3460";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // গ্রিড এফেক্ট (ঐচ্ছিক)
+            ctx.strokeStyle = "rgba(255,255,255,0.05)";
+            for(let i=0; i<canvas.width; i+=box) {
+                ctx.strokeRect(i, 0, box, canvas.height);
+                ctx.strokeRect(0, i, canvas.width, box);
+            }
+
+            for(let i = 0; i < snake.length; i++) {
+                ctx.fillStyle = (i == 0) ? "#48dbfb" : "#00d2d3";
+                ctx.fillRect(snake[i].x, snake[i].y, box, box);
+                ctx.strokeStyle = "#1a1a2e";
+                ctx.strokeRect(snake[i].x, snake[i].y, box, box);
+            }
+
+            ctx.fillStyle = "#ff4757";
+            ctx.fillRect(frog.x, frog.y, box, box);
+
+            let snakeX = snake[0].x;
+            let snakeY = snake[0].y;
+
+            if( d == "LEFT") snakeX -= box;
+            if( d == "UP") snakeY -= box;
+            if( d == "RIGHT") snakeX += box;
+            if( d == "DOWN") snakeY += box;
+
+            if(snakeX == frog.x && snakeY == frog.y) {
+                score++;
+                scoreDoc.innerHTML = score;
+                playSound(600, 'sine', 0.1); // খাবার শব্দ
+                if(score > highScore) {
+                    highScore = score;
+                    localStorage.setItem("snakeHighScore", highScore);
+                    highDoc.innerHTML = highScore;
+                }
+                frog = { x: Math.floor(Math.random() * 19) * box, y: Math.floor(Math.random() * 19) * box };
+            } else {
+                snake.pop();
+            }
+
+            let newHead = { x: snakeX, y: snakeY };
+
+            if(snakeX < 0 || snakeY < 0 || snakeX >= canvas.width || snakeY >= canvas.height || collision(newHead, snake)) {
+                gameActive = false;
+                playSound(150, 'sawtooth', 0.5); // গেম ওভার শব্দ
+                if(navigator.vibrate) navigator.vibrate([100, 50, 100]); // বড় ভাইব্রেশন
+                setTimeout(() => {
+                    alert("গেম ওভার! আপনার স্কোর: " + score);
+                    location.reload();
+                }, 100);
+            }
+
+            snake.unshift(newHead);
+        }
+
+        let game = setInterval(draw, 100);
+    </script>
+</body>
+</html>
